@@ -1,0 +1,12 @@
+"AddonInfo"
+{
+	addonSteamAppID     550
+	addontitle          "Homemade Sentry Turret - Config Patch"
+	addonversion        1.0
+	addontagline        "Configurable pick-up for Rectus' Homemade Sentry Turret"
+	addonauthor         "lqthanh"
+
+	addonContent_Script 1
+
+	addonDescription "Runtime patch for 'Homemade Sentry Turret' by Rectus. REQUIRES the original Homemade Sentry Turret and the Custom Weapon Base. This addon does not replace any file of the original mod: it changes the behaviour at runtime. Settings (pickup_*, place_*, give_pistol, progressbar_info, ammo*, damage*, fire_*, track_rate, scan_rotate*, hp*, aggro_distance) are read from left4dead2/ems/cwb/sentry_cfg/setting.cfg, created automatically on first map load. Original mod (c) 2019 Rectus, MIT License."
+}
