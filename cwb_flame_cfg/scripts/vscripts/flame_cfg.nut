@@ -30,7 +30,10 @@
 	FULL_FUEL = 100.0                         // full tank in custom_flamethrower.nut, see ApplyToWeaponScope()
 	DEBRIS_MODEL = "models/weapons/melee/w_flamethrower_debris.mdl"
 	SETTLE_DISTANCE = 1.0                     // moved less than this between scans = lies still
+	REFILL_MAX_MOVE = 16.0                    // weapon moved farther than this = refill target is removed
 	ZOMBIE_TANK = 8
+	DMG_BURN = 8
+	RENDER_NONE = 10                          // rendermode: invisible
 
 	// Settings, in the order they are written to setting.cfg.
 	// type: "bool", "int" or "float". min / max (numbers only): values outside are clamped.
@@ -274,7 +277,7 @@ FlameCfg.ProjectFlames <- function(origin)
 				if (damage < 1) { continue }
 			}
 
-			entity.TakeDamage(damage, 8, currentPlayer)
+			entity.TakeDamage(damage, ::FlameCfg.DMG_BURN, currentPlayer)
 		}
 	}
 
@@ -321,26 +324,6 @@ function FlameCfg::ApplyToWeaponScope(scope)
 	}
 
 	scope.__flamecfg <- true
-}
-
-// Makes the Custom Weapon Base load the wrapper for new flamethrowers.
-function FlameCfg::PatchWeaponBase()
-{
-	if (!("g_WeaponController" in getroottable())) { return }
-	if (!("weaponTypes" in ::g_WeaponController)) { return }
-
-	local types = ::g_WeaponController.weaponTypes
-	local model = null
-	foreach (viewModel, scriptName in types)
-	{
-		if (scriptName == ORIGINAL_SCRIPT) { model = viewModel }
-	}
-
-	if (model != null)
-	{
-		types[model] = WEAPON_SCRIPT
-		Log("Patched weapon base: " + model)
-	}
 }
 
 
@@ -393,7 +376,7 @@ function FlameCfg::AddRefill(weapon)
 		origin = origin
 		angles = weapon.GetAngles().ToKVString()
 		solid = 0
-		rendermode = 10
+		rendermode = RENDER_NONE
 		disableshadows = 1
 	})
 	if (prop == null) { Log("ERROR: could not create refill prop"); return }
@@ -454,15 +437,17 @@ function FlameCfg::CleanRefills()
 		local r = refills[i]
 		if (!r.weapon.IsValid() || !r.target.IsValid() || !r.prop.IsValid()
 			|| IsCarried(r.weapon)
-			|| (r.weapon.GetOrigin() - r.origin).Length() > 16.0)
+			|| (r.weapon.GetOrigin() - r.origin).Length() > REFILL_MAX_MOVE)
 		{
 			RemoveRefill(i)
 		}
 	}
 }
 
-function FlameCfg::UpdateRefill(weapon, scope)
+function FlameCfg::UpdateRefill(weapon)
 {
+	local scope = weapon.GetScriptScope()
+	if (!IsFlamethrowerScope(scope)) { return }
 	if (scope.fuel <= 0 || scope.fuel >= FULL_FUEL || HasRefill(weapon)) { return }
 
 	if (IsCarried(weapon))
@@ -480,8 +465,39 @@ function FlameCfg::UpdateRefill(weapon, scope)
 
 
 // ---------------------------------------------------------------------------
-// Patcher
+// Patching
 // ---------------------------------------------------------------------------
+
+// Makes the Custom Weapon Base load the wrapper for new flamethrowers.
+function FlameCfg::PatchWeaponBase()
+{
+	if (!("g_WeaponController" in getroottable())) { return }
+	if (!("weaponTypes" in ::g_WeaponController)) { return }
+
+	local types = ::g_WeaponController.weaponTypes
+	local model = null
+	foreach (viewModel, scriptName in types)
+	{
+		if (scriptName == ORIGINAL_SCRIPT) { model = viewModel }
+	}
+
+	if (model != null)
+	{
+		types[model] = WEAPON_SCRIPT
+		Log("Patched weapon base: " + model)
+	}
+}
+
+function FlameCfg::TryPatchWeapon(ent)
+{
+	if (ent == null || !ent.IsValid()) { return }
+	local scope = ent.GetScriptScope()
+	if (!IsFlamethrowerScope(scope)) { return }
+	if ("__flamecfg" in scope) { return }
+
+	ApplyToWeaponScope(scope)
+	Log("Patched existing flamethrower " + ent)
+}
 
 function FlameCfg::Scan()
 {
@@ -493,15 +509,8 @@ function FlameCfg::Scan()
 	local ent = null
 	while (ent = Entities.FindByClassname(ent, "weapon_melee"))
 	{
-		local scope = ent.GetScriptScope()
-		if (!IsFlamethrowerScope(scope)) { continue }
-
-		if (!("__flamecfg" in scope))
-		{
-			ApplyToWeaponScope(scope)
-			Log("Patched existing flamethrower " + ent)
-		}
-		if (canRefill) { UpdateRefill(ent, scope) }
+		TryPatchWeapon(ent)
+		if (canRefill) { UpdateRefill(ent) }
 	}
 }
 
