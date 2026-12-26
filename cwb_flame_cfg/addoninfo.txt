@@ -1,0 +1,12 @@
+"AddonInfo"
+{
+	addonSteamAppID     550
+	addontitle          "Makeshift Flamethrower - Config Patch"
+	addonversion        1.0
+	addontagline        "Configurable damage, fuel and refill for Rectus' Makeshift Flamethrower"
+	addonauthor         "lqthanh"
+
+	addonContent_Script 1
+
+	addonDescription "Runtime patch for 'Makeshift Flamethrower' by Rectus. REQUIRES the original Makeshift Flamethrower and the Custom Weapon Base. This addon does not replace any file of the original mod: it changes the behaviour at runtime. Settings (damage*, fuel, empty_glow_range, refill_*) are read from left4dead2/ems/cwb/flame_cfg/setting.cfg, created automatically on first map load. Original mod (c) 2016 Rectus, MIT License."
+}
