@@ -8,5 +8,5 @@
 
 	addonContent_Script 1
 
-	addonDescription "Runtime patch for 'Deployable Ammo Pack' by Rectus. REQUIRES the original Deployable Ammo Pack and the Custom Weapon Base. This addon does not replace any file of the original mod: it changes the deploy behaviour at runtime. Settings are read from left4dead2/ems/cwb/custom_ammo_pack_cfg/setting.cfg (created automatically on first map load). Original mod (c) 2017 Rectus, MIT License."
+	addonDescription "Runtime patch for 'Deployable Ammo Pack' by Rectus. REQUIRES the original Deployable Ammo Pack and the Custom Weapon Base. This addon does not replace any file of the original mod: it changes the deploy behaviour at runtime. Settings (give_pistol, ammo_*_chance, laser_sight_chance) are read from left4dead2/ems/cwb/ammo_cfg/setting.cfg, created automatically on first map load. Original mod (c) 2017 Rectus, MIT License."
 }
