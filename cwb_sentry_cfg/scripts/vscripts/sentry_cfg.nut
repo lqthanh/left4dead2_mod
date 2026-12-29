@@ -23,6 +23,7 @@
 	CFG_PATH = "cwb/sentry_cfg/setting.cfg"   // relative to left4dead2/ems/
 	PATCHER_NAME = "sentry_cfg_patcher"
 	THINK_INTERVAL = 0.5                      // seconds between scans
+	FIRE_INTERVAL_TOLERANCE = 0.005           // seconds, used by fix_high_tick
 
 	TURRET_SCRIPT = "sentry_cfg_turret"
 	USE_SCRIPT = "sentry_cfg_use"
@@ -96,6 +97,8 @@
 			desc = "recoil multiplier: each shot shakes and bumps the turret base, 1.0 = original, 0 = no recoil (turret stays in place)" },
 		{ key = "fire_sound_custom", type = "bool", def = false,
 			desc = "false = original (SMG sound of the game, changes with SMG sound mods), true = own sound of this addon (players without this addon hear no gunshots)" },
+		{ key = "fix_high_tick", type = "bool", def = false,
+			desc = "false = original, true = fixes uneven firing (and stuttering fire sound) on servers with a high tick rate, e.g. 100; the turret then fires faster there: about 18-20 instead of 10-12 shots/s with fire_interval = 0.05" },
 		{ key = "track_rate", type = "int", def = 150, min = 10, max = 1000,
 			desc = "how fast the turret turns toward its target (degrees/s)" },
 		{ key = "scan_rotate", type = "bool", def = true,
@@ -600,7 +603,13 @@ function SentryCfg::ApplyToTurretScope(scope)
 
 	// Think(): fires when Time() > lastFireTime + FIRE_INTERVAL. Think runs every
 	// THINK_INTERVAL (0.05 s), so the real interval is rounded up to a multiple of it.
-	if ("FIRE_INTERVAL" in scope) { scope.FIRE_INTERVAL = s.fire_interval }
+	// fix_high_tick: at high tick rates (e.g. 100) Think often runs exactly FIRE_INTERVAL
+	// after the last shot, which is not ">", so the turret skips a turn and fires unevenly.
+	// A slightly lower value lets it fire on that turn.
+	if ("FIRE_INTERVAL" in scope)
+	{
+		scope.FIRE_INTERVAL = s.fix_high_tick ? s.fire_interval - FIRE_INTERVAL_TOLERANCE : s.fire_interval
+	}
 
 	// TRACK_RANGE: finding targets, keeping a target, and the target weights.
 	if ("TRACK_RANGE" in scope) { scope.TRACK_RANGE = s.fire_range }
