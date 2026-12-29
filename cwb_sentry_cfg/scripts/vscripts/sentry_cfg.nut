@@ -27,6 +27,15 @@
 	TURRET_SCRIPT = "sentry_cfg_turret"
 	USE_SCRIPT = "sentry_cfg_use"
 
+	// fire_sound_custom = true: played instead of the sound of the original turret script.
+	// New sounds need an entry in sound/sound.cache (build_sound_cache.ps1 creates it).
+	ORIGINAL_FIRE_SOUND = "SMG.Fire"
+	// One gunshot each, relative to sound/. The files are identical copies, used in turn: the
+	// same ambient sound does not start again on an entity while it is still playing.
+	FIRE_SOUNDS = ["sentry_cfg/smg_fire_1.wav", "sentry_cfg/smg_fire_2.wav", "sentry_cfg/smg_fire_3.wav"]
+	FIRE_SOUND_VOLUME = 1.0                   // 0.0 - 1.0
+	FIRE_SOUND_LEVEL = 80                     // dB, how far it carries; 80 = same as SMG.Fire
+
 	// pickup_thirdperson = false: the pick-up is cancelled when the player
 	// releases USE, is incapacitated or moves farther than this from the turret.
 	FP_CHECK_INTERVAL = 0.1
@@ -85,6 +94,8 @@
 			desc = "every Nth shot is perfectly accurate (no spread), 1 = every shot" },
 		{ key = "fire_recoil", type = "float", def = 1.0, min = 0.0, max = 5.0,
 			desc = "recoil multiplier: each shot shakes and bumps the turret base, 1.0 = original, 0 = no recoil (turret stays in place)" },
+		{ key = "fire_sound_custom", type = "bool", def = false,
+			desc = "false = original (SMG sound of the game, changes with SMG sound mods), true = own sound of this addon (players without this addon hear no gunshots)" },
 		{ key = "track_rate", type = "int", def = 150, min = 10, max = 1000,
 			desc = "how fast the turret turns toward its target (degrees/s)" },
 		{ key = "scan_rotate", type = "bool", def = true,
@@ -530,6 +541,24 @@ SentryCfg.TurretFireWeapon <- function()
 	return true
 }
 
+// Used as EmitSoundOn() inside Gun (sentry_turret_weapon.nut) when fire_sound_custom = true.
+// Gun.FireWeapon() calls it on every shot. EmitSoundOn() plays a .wav file without distance
+// falloff (only sounds from the game's sound scripts have one), so EmitAmbientSoundOn() is
+// used, which takes the sound level. The random pitch is the same as for SMG.Fire.
+// Bound to the turret's Gun table.
+SentryCfg.GunEmitSoundOn <- function(sound, ent)
+{
+	local cfg = ::SentryCfg
+	if (sound != cfg.ORIGINAL_FIRE_SOUND)
+	{
+		::EmitSoundOn(sound, ent)
+		return
+	}
+
+	__sentrycfg_soundIndex = (__sentrycfg_soundIndex + 1) % cfg.FIRE_SOUNDS.len()
+	::EmitAmbientSoundOn(cfg.FIRE_SOUNDS[__sentrycfg_soundIndex], cfg.FIRE_SOUND_VOLUME, cfg.FIRE_SOUND_LEVEL, RandomInt(97, 103), ent)
+}
+
 // Called by sentry_cfg_turret.nut right after the original sentry_turret.nut is loaded.
 function SentryCfg::ApplyToTurretScope(scope)
 {
@@ -559,6 +588,14 @@ function SentryCfg::ApplyToTurretScope(scope)
 		gun.SHOT_DISTANCE = s.fire_distance
 		gun.SHOT_SPREAD_RADIUS = s.fire_spread
 		gun.PERFECT_SHOT_INTERVAL = s.fire_perfect_interval
+
+		// FireWeapon(): the sound name is written inside the function. The name EmitSoundOn
+		// is looked up in Gun first, so only the calls made by Gun are redirected.
+		if (s.fire_sound_custom)
+		{
+			gun.__sentrycfg_soundIndex <- 0
+			gun.EmitSoundOn <- GunEmitSoundOn.bindenv(gun)
+		}
 	}
 
 	// Think(): fires when Time() > lastFireTime + FIRE_INTERVAL. Think runs every
@@ -595,6 +632,16 @@ function SentryCfg::ApplyToTurretScope(scope)
 	if ("SENTRY_USE_TARGET" in scope)
 	{
 		scope.SENTRY_USE_TARGET.vscripts = USE_SCRIPT
+	}
+}
+
+
+function SentryCfg::Precache()
+{
+	if (!settings.fire_sound_custom) { return }
+	foreach (sound in FIRE_SOUNDS)
+	{
+		try { PrecacheSound(sound) } catch (err) { Log("ERROR: could not precache " + sound + ": " + err) }
 	}
 }
 
@@ -764,6 +811,7 @@ function SentryCfg::StartPatcher()
 // ---------------------------------------------------------------------------
 
 SentryCfg.LoadSettings()
+SentryCfg.Precache()
 
 ::SentryCfgEvents <-
 {
